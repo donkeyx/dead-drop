@@ -369,7 +369,7 @@ func TestUIHeadersAndShell(t *testing.T) {
 	if !bytes.Contains(rr.Body.Bytes(), []byte("/static/ui.js?v=9")) {
 		t.Fatal("UI shell does not load the cache-busted ui script")
 	}
-	if !bytes.Contains(rr.Body.Bytes(), []byte("/static/htmx.min.js?v=1")) || !bytes.Contains(rr.Body.Bytes(), []byte("/static/hx-pending.js?v=1")) {
+	if !bytes.Contains(rr.Body.Bytes(), []byte("/static/htmx.min.js?v=2")) || !bytes.Contains(rr.Body.Bytes(), []byte("/static/hx-pending.js?v=1")) {
 		t.Fatal("UI shell does not load vendored htmx")
 	}
 	if !bytes.Contains(rr.Body.Bytes(), []byte(`<body hx-boost="false">`)) || !bytes.Contains(rr.Body.Bytes(), []byte(`id="reveal-panel" hidden hx-boost="false"`)) {
@@ -538,7 +538,7 @@ func TestAboutPage(t *testing.T) {
 	if !bytes.Contains(rr.Body.Bytes(), []byte("vdev")) {
 		t.Fatal("about page missing version")
 	}
-	if !bytes.Contains(rr.Body.Bytes(), []byte("/static/htmx.min.js?v=1")) || !bytes.Contains(rr.Body.Bytes(), []byte(`<body hx-boost="false">`)) {
+	if !bytes.Contains(rr.Body.Bytes(), []byte("/static/htmx.min.js?v=2")) || !bytes.Contains(rr.Body.Bytes(), []byte(`<body hx-boost="false">`)) {
 		t.Fatal("about page missing htmx or boost off")
 	}
 	if bytes.Contains(rr.Body.Bytes(), []byte("/static/ui.js")) {

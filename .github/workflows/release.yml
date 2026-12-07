@@ -334,7 +334,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: mcr.microsoft.com/playwright:v1.62.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
     env:
       HOME: /root

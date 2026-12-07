@@ -1,4 +1,4 @@
-FROM golang:1.26.10-alpine AS builder
+FROM golang:1.27.4-alpine3.24 AS builder
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -9,7 +9,7 @@ RUN mkdir -p /out/web/static \
  && GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o /out/web/static/dead-drop.wasm ./cmd/dead-drop-wasm \
  && cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" /out/web/static/wasm_exec.js
 
-FROM alpine:3.22
+FROM alpine:3.25.0
 RUN apk add --no-cache ca-certificates \
  && addgroup -S dead-drop && adduser -S -G dead-drop -u 10001 dead-drop
 WORKDIR /app

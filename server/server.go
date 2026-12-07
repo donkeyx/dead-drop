@@ -284,7 +284,7 @@ const uiShell = `<!doctype html>
   </div>
   <script src="/static/wasm_exec.js"></script>
   <script src="/static/deaddrop.js"></script>
-  <script src="/static/htmx.min.js?v=1"></script>
+  <script src="/static/htmx.min.js?v=2"></script>
   <script src="/static/hx-pending.js?v=1"></script>
   <script src="/static/ui.js?v=9"></script>
 </body>
@@ -336,7 +336,7 @@ dead-drop get -out secret.txt 'https://drop.donkeyx.dev/s/ID#KEY'</code></pre>
       <template id="stats-pending"><span class="muted">Counting drops…</span></template>
     </main>
   </div>
-  <script src="/static/htmx.min.js?v=1"></script>
+  <script src="/static/htmx.min.js?v=2"></script>
   <script src="/static/hx-pending.js?v=1"></script>
 </body>
 </html>`
