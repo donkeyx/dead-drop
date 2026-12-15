@@ -154,7 +154,7 @@ jobs:
       - name: Set up Helm
         uses: azure/setup-helm@v5
         with:
-          version: v3.16.4
+          version: v4.3.3
 
       - name: Package and push chart
         env:
@@ -204,7 +204,7 @@ jobs:
           (cd dist && sha256sum dead-drop-* > SHA256SUMS)
 
       - name: Attest binaries
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/dead-drop-*
 
@@ -243,7 +243,7 @@ jobs:
       - name: Set up Helm
         uses: azure/setup-helm@v5
         with:
-          version: v3.16.4
+          version: v4.3.3
 
       - name: Set up kubeconfig
         env:
@@ -334,7 +334,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --ipc=host
     env:
       HOME: /root
@@ -359,7 +359,7 @@ jobs:
 
       - name: Upload smoke trace
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-smoke-trace
           path: test-results/

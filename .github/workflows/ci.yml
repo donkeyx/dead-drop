@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18.7-alpine
         env:
           POSTGRES_USER: dead_drop
           POSTGRES_PASSWORD: dead_drop
@@ -100,7 +100,7 @@ jobs:
     name: Browser UI
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --ipc=host
     env:
       HOME: /root
@@ -146,7 +146,7 @@ jobs:
       - name: Set up Helm
         uses: azure/setup-helm@v5
         with:
-          version: v3.16.4
+          version: v4.3.3
 
       - name: Lint chart
         run: helm lint deploy/helm/dead-drop
