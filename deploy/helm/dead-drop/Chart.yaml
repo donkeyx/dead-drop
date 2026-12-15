@@ -2,8 +2,8 @@ apiVersion: v2
 name: dead-drop
 description: Client-side encrypted secret sharing service
 type: application
-version: 0.1.12
-appVersion: "0.1.12"
+version: 0.1.13
+appVersion: "0.1.13"
 keywords:
   - encryption
   - secrets
