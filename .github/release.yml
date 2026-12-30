@@ -1,0 +1,26 @@
+changelog:
+  exclude:
+    labels:
+      - duplicate
+      - invalid
+      - wontfix
+      - question
+  categories:
+    - title: Dependencies
+      labels:
+        - dependencies
+        - go
+        - javascript
+        - major
+    - title: Bug fixes
+      labels:
+        - bug
+    - title: Documentation
+      labels:
+        - documentation
+    - title: Enhancements
+      labels:
+        - enhancement
+    - title: Other changes
+      labels:
+        - "*"
