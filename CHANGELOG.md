@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.2.1] - 2026-12-31
+
+Docs and packaging tidy up, no code changes.
+
+### Changed
+
+- README now covers the CLI flags, server config (`DEADDROP_*` vars) and HTTP endpoints, plus a note on the distroless image and uid 10001.
+- Docker Hub short description is now set from the release workflow so it stays in sync.
+- Docker Hub README step won't fail the release if Hub has a hiccup.
+
 ## [0.2.0] - 2026-12-31
 
 Security and maintenance release. Tag this as `v0.2.0`: the project is still pre-1.0, so a minor bump is the breaking-change signal.
