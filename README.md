@@ -114,6 +114,41 @@ helm upgrade --install dead-drop oci://ghcr.io/donkeyx/charts/dead-drop \
 
 Health: `GET /healthz`, `GET /startupz`, `GET /readyz`.
 
+## CLI flags
+
+Run `dead-drop <cmd> -h` for the full list. The handy ones:
+
+| command | flags |
+|---------|-------|
+| `seal` | `-in` / `-out` (`-` for stdin/stdout), `-key-out` or `-key-stdout`, `-passphrase-env`, `-strong`, `-name`, `-ct` |
+| `open` | `-in` / `-out`, `-key` or `-key-file` (prefer the file), `-passphrase-env` |
+| `put` | `-server` (or `DEADDROP_SERVER`), `-in` or `-file`, `-ttl` (default `24h`), `-burn` (default `true`), `-passphrase-env`, `-strong`, `-name`, `-ct` |
+| `get` | `-server` (only needed if you pass a bare id), `-out` (default stdout), `-key` / `-key-file` if the key isn't in the fragment, `-passphrase-env` |
+| `serve` | `-addr`, `-data`, `-static`, `-store` (`sqlite`, `fs` or `postgres`), `-database-url` |
+| `expire` | `-data`, `-store` (`sqlite`, `fs` or `postgres`), `-database-url` |
+
+`-strong` only does something when a passphrase is set — it bumps the Argon2 cost.
+
+## Server config
+
+`serve` reads `DEADDROP_*` from the env. Flags win over env.
+
+| env | default | what it does |
+|-----|---------|--------------|
+| `DEADDROP_ADDR` | `:8080` | listen address |
+| `DEADDROP_STORE` | `sqlite` | `sqlite`, `fs` or `postgres` |
+| `DEADDROP_DATA` | `./data` | data dir for sqlite / fs |
+| `DEADDROP_DATABASE_URL` | | Postgres URL, required when store is `postgres` |
+| `DEADDROP_STATIC` | `./web/static` | UI assets (the image ships them in `/app/web/static`) |
+| `DEADDROP_MAX_BYTES` | `16777216` (16 MiB) | max blob size |
+| `DEADDROP_DEFAULT_TTL` / `DEADDROP_MIN_TTL` / `DEADDROP_MAX_TTL` | `24h` / `5m` / `168h` | TTL bounds |
+| `DEADDROP_METRICS_ADDR` | off | separate listener for `/metrics`, e.g. `:9090` |
+| `DEADDROP_TRUST_PROXY` + `DEADDROP_TRUSTED_PROXIES` | `false` | trust forwarded client IPs, only from these CIDRs (fails closed without the list) |
+| `DEADDROP_TURNSTILE_SITE_KEY` + `DEADDROP_TURNSTILE_SECRET` | off | human check on browser create |
+| `DEADDROP_LOG_IDS` | `truncate` | `full` logs whole secret ids — leave it alone unless you're debugging |
+
+HTTP endpoints: `GET /` (create UI), `GET /s/{id}` (reveal), `GET /about`, `POST /api/v1/secrets`, `GET /api/v1/secrets/{id}`, `GET /api/v1/stats`, plus `/healthz`, `/startupz`, `/readyz`.
+
 ## Library
 
 Same SEAL v1 code the CLI and WASM use:
