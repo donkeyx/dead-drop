@@ -2,9 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
-## [0.1.14] - unreleased
+## [0.2.0] - unreleased
 
-Security and maintenance release.
+Security and maintenance release. Tag this as `v0.2.0`: the project is still pre-1.0, so a minor bump is the breaking-change signal.
+
+### Breaking changes
+
+- The runtime image moved from Alpine to distroless static. There is no shell and no BusyBox. Use an ephemeral debug container (`kubectl debug`) instead of `kubectl exec` into the app container.
+- Default `docker run` with SQLite still cannot write `/app/data` as uid 10001. Mount a writable volume owned by uid 10001. Helm production uses Postgres and is unaffected.
 
 ### Security
 
@@ -18,11 +23,6 @@ Security and maintenance release.
 
 - Update Playwright and the matching CI and smoke image to 1.66.1.
 - Add Renovate configuration for Go, npm, Docker digests, Helm, and GitHub Actions.
-
-### Compatibility
-
-- The runtime image has no shell. Use logs and the HTTP probes; `kubectl exec` into the container will not work.
-- Default `docker run` with SQLite still cannot write `/app/data` as uid 10001. This matches the previous Alpine image. Helm production uses Postgres and is unaffected.
 
 ## [0.1.13] - 2026-12-15
 
