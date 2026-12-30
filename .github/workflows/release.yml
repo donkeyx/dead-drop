@@ -218,7 +218,17 @@ jobs:
           if gh release view "${tag}" >/dev/null 2>&1; then
             gh release upload "${tag}" dist/* --clobber
           else
-            gh release create "${tag}" --title "dead-drop ${VERSION}" --generate-notes dist/*
+            notes="$(mktemp)"
+            awk -v ver="${VERSION}" '
+              $0 ~ "^## \\[" ver "\\]" { found=1; next }
+              found && /^## / { exit }
+              found { print }
+            ' CHANGELOG.md > "${notes}"
+            if grep -q '[^[:space:]]' "${notes}"; then
+              gh release create "${tag}" --title "dead-drop ${VERSION}" --notes-file "${notes}" dist/*
+            else
+              gh release create "${tag}" --title "dead-drop ${VERSION}" --generate-notes dist/*
+            fi
           fi
 
   deploy:
