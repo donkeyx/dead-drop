@@ -147,7 +147,7 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: donkeyx/dead-drop
-          short-description: ${{ github.event.repository.description }}
+          short-description: "Self-hosted one-time secret sharing. Client-side encrypted, the key never leaves the URL fragment."
           readme-filepath: ./README.md
           enable-url-completion: true
 
