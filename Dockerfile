@@ -1,4 +1,4 @@
-FROM golang:1.27.5-alpine3.25 AS builder
+FROM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS builder
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -9,9 +9,8 @@ RUN mkdir -p /out/web/static \
  && GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o /out/web/static/dead-drop.wasm ./cmd/dead-drop-wasm \
  && cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" /out/web/static/wasm_exec.js
 
-FROM alpine:3.25.0
-RUN apk add --no-cache ca-certificates \
- && addgroup -S dead-drop && adduser -S -G dead-drop -u 10001 dead-drop
+# Static runtime: CA certs only. BusyBox is unused; the process is the Go binary.
+FROM gcr.io/distroless/static-debian13:latest@sha256:4c2cd1dee442c9a99924a378c7c126fac8fef14771579ef567c3f2bdd7a5122a
 WORKDIR /app
 COPY --from=builder /out/dead-drop /usr/local/bin/dead-drop
 COPY --from=builder /out/web/static /app/web/static
