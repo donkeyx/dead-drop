@@ -41,7 +41,7 @@ Same donkey stable as [tcp-wait](https://github.com/donkeyx/tcp-wait) / [cluster
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/donkeyx/dead-drop/master/install.sh | sh
-# PREFIX=~/.local/bin VERSION=v0.1.12 sh install.sh   # pin / custom path
+# PREFIX=~/.local/bin VERSION=v0.2.0 sh install.sh   # pin / custom path
 ```
 
 ```bash
@@ -96,6 +96,8 @@ docker pull ghcr.io/donkeyx/dead-drop:latest
 docker pull docker.io/donkeyx/dead-drop:latest
 ```
 
+The image is distroless and runs as uid 10001: there is no shell, so use `kubectl debug` instead of `kubectl exec ... -- sh`. The default store is SQLite in `/app/data`, which uid 10001 cannot create in the image, so mount a writable volume owned by uid 10001 at `/app/data`, or use Postgres.
+
 Helm chart, probes, and the values overlay: [deploy/helm/dead-drop/README.md](deploy/helm/dead-drop/README.md). A `v*` tag on master publishes the image and chart, then deploys. **Run workflow** on Release redeploys that tag — see the chart README.
 
 ```bash
@@ -105,7 +107,7 @@ kubectl create secret generic dead-drop-db \
 
 cp deploy/helm/dead-drop/values.example.yaml deploy/helm/dead-drop/values.local.yaml
 helm upgrade --install dead-drop oci://ghcr.io/donkeyx/charts/dead-drop \
-  --version 0.1.12 \
+  --version 0.2.0 \
   -n dead-drop --create-namespace \
   -f deploy/helm/dead-drop/values.local.yaml
 ```
