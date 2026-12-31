@@ -16,7 +16,7 @@ jobs:
   go:
     permissions:
       contents: read
-    uses: donkeyx/.github/.github/workflows/go-ci.yml@69ef19077c209e17f1d111a291d6ac3722dbb808 # 69ef190
+    uses: donkeyx/.github/.github/workflows/go-ci.yml@0407cf5c60f910c4eb8404dc24b9c079c3a2d0b9 # 0407cf5
     with:
       cache: true
       govulncheck: true
@@ -28,7 +28,7 @@ jobs:
       contents: read
       packages: write
       security-events: write
-    uses: donkeyx/.github/.github/workflows/docker.yml@69ef19077c209e17f1d111a291d6ac3722dbb808 # 69ef190
+    uses: donkeyx/.github/.github/workflows/docker.yml@0407cf5c60f910c4eb8404dc24b9c079c3a2d0b9 # 0407cf5
     with:
       publish: false
       ghcr-image: ghcr.io/donkeyx/dead-drop
@@ -160,7 +160,7 @@ jobs:
   goreleaser-check:
     permissions:
       contents: read
-    uses: donkeyx/.github/.github/workflows/goreleaser-check.yml@69ef19077c209e17f1d111a291d6ac3722dbb808 # 69ef190
+    uses: donkeyx/.github/.github/workflows/goreleaser-check.yml@0407cf5c60f910c4eb8404dc24b9c079c3a2d0b9 # 0407cf5
 
   helm:
     name: Helm lint
