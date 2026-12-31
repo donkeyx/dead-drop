@@ -157,6 +157,11 @@ jobs:
       - name: Run browser tests
         run: npm run test:browser
 
+  goreleaser-check:
+    permissions:
+      contents: read
+    uses: donkeyx/.github/.github/workflows/goreleaser-check.yml@0afca987305e5941d024700ac1f315c52b8b4051 # 0afca98
+
   helm:
     name: Helm lint
     runs-on: ubuntu-latest
