@@ -88,7 +88,8 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: donkeyx/.github/.github/workflows/docker.yml@c5e3616814f2af8ecfe2e4900d6dbbf6e56e52a8 # c5e3616
+      security-events: write
+    uses: donkeyx/.github/.github/workflows/docker.yml@6f6f03cd2b025c68d57a67a1eebc7095222b7db0 # 6f6f03c
     with:
       ghcr-image: ghcr.io/donkeyx/dead-drop
       dockerhub-image: donkeyx/dead-drop
@@ -96,7 +97,6 @@ jobs:
       platforms: linux/amd64,linux/arm64
       provenance: "false"
       sbom: "false"
-      scan: false
       build-args: VERSION=${{ needs.version.outputs.version }}
       tags: |
         type=semver,pattern={{version}}
