@@ -1,0 +1,28 @@
+version: 2
+
+builds:
+  - main: ./cmd/dead-drop
+    binary: dead-drop-{{ .Os }}-{{ .Arch }}
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w -X github.com/donkeyx/dead-drop/internal/version.Version={{.Version}}
+
+archives:
+  - formats: [binary]
+    name_template: dead-drop-{{ .Os }}-{{ .Arch }}
+
+# Shared release.yml writes SHA256SUMS from the binary artifacts.
+checksum:
+  disable: true
+
+release:
+  draft: false
