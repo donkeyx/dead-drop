@@ -1,34 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended",
-    "docker:pinDigests",
-    "helpers:pinGitHubActionDigests"
-  ],
+  "extends": ["github>donkeyx/.github"],
   "enabledManagers": [
     "gomod",
     "npm",
     "dockerfile",
     "github-actions",
     "helmv3"
-  ],
-  "automerge": false,
-  "pinDigests": true,
-  "separateMajorMinor": true,
-  "separateMultipleMajor": true,
-  "labels": ["dependencies"],
-  "packageRules": [
-    {
-      "description": "Open one pull request per dependency update.",
-      "matchPackageNames": ["*"],
-      "groupName": null
-    },
-    {
-      "description": "Keep major updates separate and labelled for review.",
-      "matchUpdateTypes": ["major"],
-      "automerge": false,
-      "addLabels": ["major"]
-    }
   ],
   "gomod": {
     "postUpdateOptions": ["gomodTidy"]
