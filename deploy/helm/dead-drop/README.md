@@ -55,9 +55,9 @@ If the GHCR packages are private, add a pull secret and `--set imagePullSecrets[
 
 ## GitHub Actions deploy
 
-Image publish stays on the `ci` environment. Cluster changes use a separate **`production`** environment. Both live in [`.github/workflows/release.yml`](../../../.github/workflows/release.yml).
+Image publish stays on the `ci` environment. Cluster changes use a separate **`production`** environment. Tag publish lives in [`.github/workflows/release.yml`](../../../.github/workflows/release.yml). Promote and the production deploy live in [`.github/workflows/promote.yml`](../../../.github/workflows/promote.yml).
 
-A `v*` tag on `master` publishes the multi-arch image and OCI chart, then deploys. **Run workflow** redeploys an existing semver (`0.2.1` / `v0.2.1`) without rebuilding. Master and PRs only run CI — no image, no deploy. The job checks out `v<version>` so the chart matches the image.
+i tag `vX.Y.Z-rc.N` on master. that publishes the rc image and chart. then i run **Promote** with that rc tag. promote retags the image, publishes the final chart, then deploys. **Run workflow** on Release redeploys an existing semver (`0.2.1` / `v0.2.1`) without rebuilding. Master and PRs only run CI — no image, no deploy.
 
 Create the `production` environment on the repo, then add:
 
