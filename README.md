@@ -98,7 +98,9 @@ docker pull docker.io/donkeyx/dead-drop:latest
 
 The image is distroless and runs as uid 10001: there is no shell, so use `kubectl debug` instead of `kubectl exec ... -- sh`. The default store is SQLite in `/app/data`, which uid 10001 cannot create in the image, so mount a writable volume owned by uid 10001 at `/app/data`, or use Postgres.
 
-Helm chart, probes, and the values overlay: [deploy/helm/dead-drop/README.md](deploy/helm/dead-drop/README.md). A `v*` tag on master publishes the image and chart, then deploys. **Run workflow** on Release redeploys that tag — see the chart README.
+Helm chart, probes, and the values overlay: [deploy/helm/dead-drop/README.md](deploy/helm/dead-drop/README.md).
+
+i cut `vX.Y.Z-rc.N` first. that publishes the rc image, chart and cli pre-release. then i run **Promote** with that rc tag. promote retags the same digest to `vX.Y.Z` / `latest`, copies the rc assets, then deploys. **Run workflow** on Release still redeploys an existing tag — see the chart README.
 
 ```bash
 kubectl create secret generic dead-drop-db \

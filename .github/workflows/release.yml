@@ -30,7 +30,9 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.ver.outputs.version }}
+      chart_version: ${{ steps.ver.outputs.chart_version }}
       ref: ${{ steps.ver.outputs.ref }}
+      prerelease: ${{ steps.ver.outputs.prerelease }}
     steps:
       - name: Resolve version
         id: ver
@@ -46,12 +48,19 @@ jobs:
             echo "::error::version is empty"
             exit 1
           fi
-          if ! printf '%s' "${ver}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
-            echo "::error::Release only tagged semver (got ${raw}). Use v0.1.2, not sha-* / latest / master."
+          if ! printf '%s' "${ver}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$'; then
+            echo "::error::Release only tagged semver or rc (got ${raw}). Use v0.1.2 or v0.1.2-rc.1."
             exit 1
           fi
+          chart_version="${ver%%-rc.*}"
+          prerelease=false
+          if [[ "${ver}" == *-rc.* ]]; then
+            prerelease=true
+          fi
           echo "version=${ver}" >> "$GITHUB_OUTPUT"
+          echo "chart_version=${chart_version}" >> "$GITHUB_OUTPUT"
           echo "ref=v${ver}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${prerelease}" >> "$GITHUB_OUTPUT"
           echo "Resolved v${ver}"
 
       - name: Checkout
@@ -74,11 +83,11 @@ jobs:
         if: github.event_name == 'push'
         run: |
           set -euo pipefail
-          ver="${{ steps.ver.outputs.version }}"
+          ver="${{ steps.ver.outputs.chart_version }}"
           chart="$(awk '/^version:/ { print $2; exit }' deploy/helm/dead-drop/Chart.yaml)"
           app="$(awk '/^appVersion:/ { gsub(/"/, "", $2); print $2; exit }' deploy/helm/dead-drop/Chart.yaml)"
           if [ "${chart}" != "${ver}" ] || [ "${app}" != "${ver}" ]; then
-            echo "::error::Chart.yaml version (${chart}) / appVersion (${app}) must match tag ${ver}."
+            echo "::error::Chart.yaml version (${chart}) / appVersion (${app}) must match ${ver}."
             exit 1
           fi
 
@@ -89,7 +98,7 @@ jobs:
       contents: read
       packages: write
       security-events: write
-    uses: donkeyx/.github/.github/workflows/docker.yml@6f6f03cd2b025c68d57a67a1eebc7095222b7db0 # 6f6f03c
+    uses: donkeyx/.github/.github/workflows/docker.yml@dd7f64de3453bbf314ca0987089bdef0b0c69154 # dd7f64d
     with:
       ghcr-image: ghcr.io/donkeyx/dead-drop
       dockerhub-image: donkeyx/dead-drop
@@ -109,7 +118,7 @@ jobs:
   publish:
     name: Publish chart
     needs: [version, docker]
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && needs.docker.outputs.skipped != 'true'
     runs-on: ubuntu-latest
     environment: ci
     permissions:
@@ -137,10 +146,11 @@ jobs:
       - name: Package and push chart
         env:
           VERSION: ${{ needs.version.outputs.version }}
+          CHART_VERSION: ${{ needs.version.outputs.chart_version }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/helm
-          helm package deploy/helm/dead-drop --version "${VERSION}" --app-version "${VERSION}" -d /tmp/helm
+          helm package deploy/helm/dead-drop --version "${VERSION}" --app-version "${CHART_VERSION}" -d /tmp/helm
           helm push /tmp/helm/dead-drop-${VERSION}.tgz "${HELM_OCI}"
           echo "Pushed ${HELM_OCI}/dead-drop:${VERSION}"
 
@@ -151,20 +161,32 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: donkeyx/.github/.github/workflows/release.yml@0afca987305e5941d024700ac1f315c52b8b4051 # 0afca98
+    uses: donkeyx/.github/.github/workflows/release.yml@dd7f64de3453bbf314ca0987089bdef0b0c69154 # dd7f64d
     with:
       changelog: CHANGELOG.md
       name-template: "dead-drop {version}"
       attest: true
 
+  # staging: no staging env yet. hang this off the rc run later.
+  # staging:
+  #   needs: [version, docker, cli]
+  #   if: github.event_name == 'push' && needs.version.outputs.prerelease == 'true'
+  #   runs-on: ubuntu-latest
+  #   environment: staging
+  #   permissions:
+  #     contents: read
+  #     packages: read
+  #   steps:
+  #     - name: Deploy rc and smoke
+  #       env:
+  #         IMAGE_DIGEST: ${{ needs.docker.outputs.digest }}
+  #       run: |
+  #         echo "deploy ${IMAGE_DIGEST} to staging and smoke it"
+
   deploy:
     name: Helm upgrade
-    needs: [version, publish]
-    if: >
-      always() &&
-      !cancelled() &&
-      needs.version.result == 'success' &&
-      (github.event_name == 'workflow_dispatch' || needs.publish.result == 'success')
+    needs: version
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: production
     permissions:
