@@ -41,7 +41,7 @@ Same donkey stable as [tcp-wait](https://github.com/donkeyx/tcp-wait) / [cluster
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/donkeyx/dead-drop/master/install.sh | sh
-# PREFIX=~/.local/bin VERSION=v0.2.1 sh install.sh   # pin / custom path
+# PREFIX=~/.local/bin VERSION=v0.3.0 sh install.sh   # pin / custom path
 ```
 
 ```bash
@@ -109,7 +109,7 @@ kubectl create secret generic dead-drop-db \
 
 cp deploy/helm/dead-drop/values.example.yaml deploy/helm/dead-drop/values.local.yaml
 helm upgrade --install dead-drop oci://ghcr.io/donkeyx/charts/dead-drop \
-  --version 0.2.1 \
+  --version 0.3.0 \
   -n dead-drop --create-namespace \
   -f deploy/helm/dead-drop/values.local.yaml
 ```
