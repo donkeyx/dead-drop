@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.2] - 2027-01-02
+
+Search and ai crawler basics, a short faq, and the footer no longer shows the rc suffix.
+
+### Added
+
+- Title, meta description, canonical, og and twitter card tags, and an og image.
+- The app serves /robots.txt (public pages open to search, ai search and ai training crawlers, /s/ and /api/ disallowed), /sitemap.xml, /llms.txt and the indexnow key file.
+- Short faq under the form, with faqpage json-ld.
+
+### Changed
+
+- Drop pages and the download api send noindex.
+
+### Fixed
+
+- Footer showed the rc version on promoted releases, because promote retags the rc build without rebuilding. The shown version drops the -rc.N suffix.
+
 ## [0.3.1] - 2027-01-02
 
 Smaller memory limit for the server pods, plus GOMEMLIMIT.
