@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -142,7 +143,7 @@ func (s *SQLite) Take(ctx context.Context, id string) (Record, error) {
 	err = tx.QueryRowContext(ctx, `
 SELECT blob, created_at, expires_at, burn, size, fmt_version FROM secrets WHERE id = ?`, id).
 		Scan(&blob, &created, &expires, &burn, &size, &fmtVersion)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return Record{}, ErrNotFound
 	}
 	if err != nil {
@@ -210,7 +211,7 @@ func (s *SQLite) Get(ctx context.Context, id string) (Record, error) {
 	err := s.db.QueryRowContext(ctx, `
 SELECT blob, created_at, expires_at, burn, size, fmt_version FROM secrets WHERE id = ?`, id).
 		Scan(&blob, &created, &expires, &burn, &size, &fmtVersion)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return Record{}, ErrNotFound
 	}
 	if err != nil {

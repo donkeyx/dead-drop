@@ -16,8 +16,21 @@ type Postgres struct {
 	db *sql.DB
 }
 
-// OpenPostgres opens and migrates a PostgreSQL database from a connection URL.
-func OpenPostgres(databaseURL string) (*Postgres, error) {
+// OpenPostgres opens a PostgreSQL database from a connection URL and applies
+// any pending migrations (see migrate.go). ctx bounds the connect and migrate.
+// This is the local dev and test path; in prod migrations run separately with
+// "dead-drop migrate" and the server uses OpenPostgresNoMigrate.
+func OpenPostgres(ctx context.Context, databaseURL string) (*Postgres, error) {
+	return openPostgres(ctx, databaseURL, true)
+}
+
+// OpenPostgresNoMigrate opens a PostgreSQL database without migrating. The
+// caller should check SchemaVersion against RequiredSchemaVersion.
+func OpenPostgresNoMigrate(ctx context.Context, databaseURL string) (*Postgres, error) {
+	return openPostgres(ctx, databaseURL, false)
+}
+
+func openPostgres(ctx context.Context, databaseURL string, migrate bool) (*Postgres, error) {
 	if strings.TrimSpace(databaseURL) == "" {
 		return nil, errors.New("store: empty postgres database URL")
 	}
@@ -26,38 +39,17 @@ func OpenPostgres(databaseURL string) (*Postgres, error) {
 		return nil, err
 	}
 	s := &Postgres{db: db}
-	if err := s.db.PingContext(context.Background()); err != nil {
+	if err := s.db.PingContext(ctx); err != nil {
 		_ = s.db.Close()
 		return nil, err
 	}
-	if err := s.migrate(context.Background()); err != nil {
-		_ = s.db.Close()
-		return nil, err
+	if migrate {
+		if _, err := migratePostgres(ctx, s.db); err != nil {
+			_ = s.db.Close()
+			return nil, err
+		}
 	}
 	return s, nil
-}
-
-func (s *Postgres) migrate(ctx context.Context) error {
-	// Tables are schema-qualified so nothing is created in public.
-	// The role needs CREATE on the database (for the schema) and on deaddrop.
-	_, err := s.db.ExecContext(ctx, `
-CREATE SCHEMA IF NOT EXISTS deaddrop;
-CREATE TABLE IF NOT EXISTS deaddrop.secrets (
-  id          TEXT PRIMARY KEY,
-  blob        BYTEA NOT NULL,
-  created_at  TIMESTAMPTZ NOT NULL,
-  expires_at  TIMESTAMPTZ NOT NULL,
-  burn        BOOLEAN NOT NULL,
-  size        BIGINT NOT NULL,
-  fmt_version SMALLINT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_secrets_expires ON deaddrop.secrets(expires_at);
-CREATE TABLE IF NOT EXISTS deaddrop.stats (
-  name  TEXT PRIMARY KEY,
-  value BIGINT NOT NULL DEFAULT 0
-);
-`)
-	return err
 }
 
 func postgresIncr(ctx context.Context, e execer, name string, n int64) error {

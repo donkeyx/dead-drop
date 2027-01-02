@@ -39,12 +39,19 @@ func cmdExpire(args []string) int {
 	}
 
 	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
 	var st store.Store
 	switch cfg.Store {
 	case "fs":
 		st, err = store.OpenFS(cfg.DataDir)
 	case "postgres":
-		st, err = store.OpenPostgres(cfg.DatabaseURL)
+		if cfg.AutoMigrate {
+			st, err = store.OpenPostgres(ctx, cfg.DatabaseURL)
+		} else {
+			st, err = store.OpenPostgresNoMigrate(ctx, cfg.DatabaseURL)
+		}
 	default:
 		st, err = store.OpenSQLite(cfg.DataDir)
 	}
@@ -54,8 +61,6 @@ func cmdExpire(args []string) int {
 	}
 	defer st.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
 	n, err := st.DeleteExpired(ctx, time.Now().UTC())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "expire: %v\n", err)

@@ -52,6 +52,9 @@ spec:
                 {{- end }}
                 - name: DEADDROP_STORE
                   value: {{ .Values.env.store | quote }}
+                # Migrations run in the migrate hook Job, not here.
+                - name: DEADDROP_AUTO_MIGRATE
+                  value: "false"
                 - name: DEADDROP_DATABASE_URL
                   valueFrom:
                     secretKeyRef:

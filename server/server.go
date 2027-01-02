@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
@@ -28,6 +29,12 @@ import (
 )
 
 // Server is the HTTP API.
+
+// schemaVersioner is implemented by stores that track a schema version (Postgres).
+type schemaVersioner interface {
+	SchemaVersion(ctx context.Context) (int64, error)
+}
+
 type Server struct {
 	cfg       config.Config
 	st        store.Store
@@ -354,6 +361,24 @@ func (s *Server) handleStartupz(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleReadyz(w http.ResponseWriter, r *http.Request) {
+	// Postgres schema must be at least what this build needs. In prod the
+	// migrate hook Job runs before the new pods, so this only fails if that
+	// didn't happen.
+	if sv, ok := s.st.(schemaVersioner); ok {
+		required, err := store.RequiredSchemaVersion()
+		if err != nil {
+			writeErr(w, http.StatusServiceUnavailable, "storage_full", "storage not ready")
+			return
+		}
+		current, err := sv.SchemaVersion(r.Context())
+		if err != nil || current < required {
+			if err == nil {
+				s.log.Warn("schema behind", "current", current, "required", required)
+			}
+			writeErr(w, http.StatusServiceUnavailable, "storage_full", "schema not ready")
+			return
+		}
+	}
 	// Store is open if we have a process lock; Count is a cheap touch.
 	if _, err := s.st.Count(r.Context()); err != nil {
 		writeErr(w, http.StatusServiceUnavailable, "storage_full", "storage not ready")

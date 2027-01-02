@@ -36,7 +36,7 @@ func TestPostgresTakeBurnRace(t *testing.T) {
 	if dsn == "" {
 		t.Skip("set DEADDROP_TEST_DATABASE_URL to run postgres integration tests")
 	}
-	s, err := OpenPostgres(dsn)
+	s, err := OpenPostgres(context.Background(), dsn)
 	if err != nil {
 		t.Fatal(err)
 	}

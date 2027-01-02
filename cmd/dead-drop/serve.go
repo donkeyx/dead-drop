@@ -52,13 +52,21 @@ func cmdServe(args []string) int {
 
 	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
+	// Cancel startup (including migrations waiting on the advisory lock) on SIGTERM.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	var st store.Store
 	log.Info("opening store", "store", cfg.Store)
 	switch cfg.Store {
 	case "fs":
 		st, err = store.OpenFS(cfg.DataDir)
 	case "postgres":
-		st, err = store.OpenPostgres(cfg.DatabaseURL)
+		if cfg.AutoMigrate {
+			st, err = store.OpenPostgres(ctx, cfg.DatabaseURL)
+		} else {
+			st, err = store.OpenPostgresNoMigrate(ctx, cfg.DatabaseURL)
+		}
 	default:
 		st, err = store.OpenSQLite(cfg.DataDir)
 	}
@@ -109,8 +117,6 @@ func cmdServe(args []string) int {
 		}()
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	<-ctx.Done()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
