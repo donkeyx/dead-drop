@@ -230,7 +230,7 @@ jobs:
 
       - name: Record the staging smoke result
         if: always() && !cancelled()
-        uses: donkeyx/.github/.github/actions/record-staging-smoke@a4206ffec1c240e3a114f073d6a4f7fba45a61ed # shared record
+        uses: donkeyx/.github/.github/actions/record-staging-smoke@0f9d353a7b10a2bdb1c025beb905438dad5034fd # shared record
         with:
           digest: ${{ needs.docker.outputs.digest }}
           version: ${{ needs.version.outputs.version }}
