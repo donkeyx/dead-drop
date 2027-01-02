@@ -219,7 +219,7 @@ func TestMigrateFreshDatabase(t *testing.T) {
 
 	// Running again is a no-op.
 	before := appliedMigrations(t, db)
-	if err := migratePostgres(ctx, db); err != nil {
+	if _, err := migratePostgres(ctx, db); err != nil {
 		t.Fatal(err)
 	}
 	if after := appliedMigrations(t, db); fmt.Sprint(after) != fmt.Sprint(before) {

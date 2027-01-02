@@ -11,12 +11,16 @@ import (
 
 // Config is process configuration for dead-drop serve.
 type Config struct {
-	Addr           string
-	MetricsAddr    string // empty = do not serve /metrics
-	DataDir        string
-	StaticDir      string
-	Store          string // sqlite | fs
-	DatabaseURL    string
+	Addr        string
+	MetricsAddr string // empty = do not serve /metrics
+	DataDir     string
+	StaticDir   string
+	Store       string // sqlite | fs
+	DatabaseURL string
+	// AutoMigrate runs Postgres migrations when serve/expire open the store.
+	// Default true for local dev. The Helm chart sets it false in prod, where
+	// the migrate hook Job runs them instead.
+	AutoMigrate    bool
 	MaxBytes       int64
 	DefaultTTL     time.Duration
 	MaxTTL         time.Duration
@@ -47,6 +51,7 @@ func LoadFromEnv() (Config, error) {
 		StaticDir:          env("DEADDROP_STATIC", "./web/static"),
 		Store:              strings.ToLower(env("DEADDROP_STORE", "sqlite")),
 		DatabaseURL:        env("DEADDROP_DATABASE_URL", ""),
+		AutoMigrate:        envBool("DEADDROP_AUTO_MIGRATE", true),
 		MaxBytes:           envInt64("DEADDROP_MAX_BYTES", 16<<20),
 		DefaultTTL:         envDuration("DEADDROP_DEFAULT_TTL", 24*time.Hour),
 		MaxTTL:             envDuration("DEADDROP_MAX_TTL", 7*24*time.Hour),

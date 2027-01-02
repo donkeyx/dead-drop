@@ -18,7 +18,19 @@ type Postgres struct {
 
 // OpenPostgres opens a PostgreSQL database from a connection URL and applies
 // any pending migrations (see migrate.go). ctx bounds the connect and migrate.
+// This is the local dev and test path; in prod migrations run separately with
+// "dead-drop migrate" and the server uses OpenPostgresNoMigrate.
 func OpenPostgres(ctx context.Context, databaseURL string) (*Postgres, error) {
+	return openPostgres(ctx, databaseURL, true)
+}
+
+// OpenPostgresNoMigrate opens a PostgreSQL database without migrating. The
+// caller should check SchemaVersion against RequiredSchemaVersion.
+func OpenPostgresNoMigrate(ctx context.Context, databaseURL string) (*Postgres, error) {
+	return openPostgres(ctx, databaseURL, false)
+}
+
+func openPostgres(ctx context.Context, databaseURL string, migrate bool) (*Postgres, error) {
 	if strings.TrimSpace(databaseURL) == "" {
 		return nil, errors.New("store: empty postgres database URL")
 	}
@@ -31,9 +43,11 @@ func OpenPostgres(ctx context.Context, databaseURL string) (*Postgres, error) {
 		_ = s.db.Close()
 		return nil, err
 	}
-	if err := migratePostgres(ctx, s.db); err != nil {
-		_ = s.db.Close()
-		return nil, err
+	if migrate {
+		if _, err := migratePostgres(ctx, s.db); err != nil {
+			_ = s.db.Close()
+			return nil, err
+		}
 	}
 	return s, nil
 }

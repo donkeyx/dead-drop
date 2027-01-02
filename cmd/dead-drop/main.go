@@ -31,6 +31,8 @@ func main() {
 		code = cmdServe(os.Args[2:])
 	case "expire":
 		code = cmdExpire(os.Args[2:])
+	case "migrate":
+		code = cmdMigrate(os.Args[2:])
 	case "put":
 		code = cmdPut(os.Args[2:])
 	case "get":
@@ -59,6 +61,7 @@ Usage:
   dead-drop get   URL       # download + decrypt
   dead-drop serve [flags]
   dead-drop expire [flags]  # delete TTL-expired drops
+  dead-drop migrate [flags] # apply pending Postgres migrations
   dead-drop version
 
 Examples:

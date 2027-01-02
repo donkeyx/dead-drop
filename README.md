@@ -128,6 +128,7 @@ Run `dead-drop <cmd> -h` for the full list. The handy ones:
 | `get` | `-server` (only needed if you pass a bare id), `-out` (default stdout), `-key` / `-key-file` if the key isn't in the fragment, `-passphrase-env` |
 | `serve` | `-addr`, `-data`, `-static`, `-store` (`sqlite`, `fs` or `postgres`), `-database-url` |
 | `expire` | `-data`, `-store` (`sqlite`, `fs` or `postgres`), `-database-url` |
+| `migrate` | `-database-url` (default `DEADDROP_DATABASE_URL`). applies pending Postgres migrations |
 
 `-strong` only does something when a passphrase is set — it bumps the Argon2 cost.
 
@@ -141,6 +142,8 @@ Run `dead-drop <cmd> -h` for the full list. The handy ones:
 | `DEADDROP_STORE` | `sqlite` | `sqlite`, `fs` or `postgres` |
 | `DEADDROP_DATA` | `./data` | data dir for sqlite / fs |
 | `DEADDROP_DATABASE_URL` | | Postgres URL, required when store is `postgres` |
+| `DEADDROP_AUTO_MIGRATE` | `true` | run Postgres migrations when `serve` / `expire` start. the Helm chart sets `false`, the migrate hook Job runs them instead |
+| `DEADDROP_MIGRATION_LOCK_TIMEOUT` | `5s` | how long a migration waits for a table lock |
 | `DEADDROP_STATIC` | `./web/static` | UI assets (the image ships them in `/app/web/static`) |
 | `DEADDROP_MAX_BYTES` | `16777216` (16 MiB) | max blob size |
 | `DEADDROP_DEFAULT_TTL` / `DEADDROP_MIN_TTL` / `DEADDROP_MAX_TTL` | `24h` / `5m` / `168h` | TTL bounds |

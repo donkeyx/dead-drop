@@ -62,7 +62,11 @@ func cmdServe(args []string) int {
 	case "fs":
 		st, err = store.OpenFS(cfg.DataDir)
 	case "postgres":
-		st, err = store.OpenPostgres(ctx, cfg.DatabaseURL)
+		if cfg.AutoMigrate {
+			st, err = store.OpenPostgres(ctx, cfg.DatabaseURL)
+		} else {
+			st, err = store.OpenPostgresNoMigrate(ctx, cfg.DatabaseURL)
+		}
 	default:
 		st, err = store.OpenSQLite(cfg.DataDir)
 	}

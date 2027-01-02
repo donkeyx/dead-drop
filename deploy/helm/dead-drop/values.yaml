@@ -22,6 +22,14 @@ database:
   existingSecret: ""
   existingSecretKey: database-url
 
+# pre-install/pre-upgrade hook Job that runs "dead-drop migrate".
+migrate:
+  enabled: true
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  # How long a migration waits for a table lock before giving up.
+  lockTimeout: 5s
+
 env:
   store: postgres
   maxBytes: "16777216"
