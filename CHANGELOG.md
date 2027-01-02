@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.1] - 2027-01-02
+
+Smaller memory limit for the server pods, plus GOMEMLIMIT.
+
+### Changed
+
+- Memory limit down from 512Mi to 128Mi. The pods use around 9-13Mi.
+- The chart sets `GOMEMLIMIT` to about 90% of the memory limit (115MiB), so Go collects before the kernel OOM kills the pod.
+- The pdb uses `maxUnavailable: 1` instead of `minAvailable: 1`. Same thing with 2 replicas.
+
 ## [0.3.0] - 2027-01-02
 
 Versioned postgres migrations, plus a chart fix so expire pods stop getting traffic.
