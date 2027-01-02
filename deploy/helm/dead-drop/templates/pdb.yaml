@@ -6,7 +6,7 @@ metadata:
   labels:
     {{- include "dead-drop.labels" . | nindent 4 }}
 spec:
-  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
   selector:
     matchLabels:
       app.kubernetes.io/name: {{ include "dead-drop.name" . }}
