@@ -74,6 +74,9 @@ func cmdServe(args []string) int {
 		fmt.Fprintf(os.Stderr, "serve: open store: %v\n", err)
 		return exitUsage
 	}
+	if pg, ok := st.(*store.Postgres); ok {
+		pg.SetMaxConns(cfg.DBMaxConns)
+	}
 	defer st.Close()
 	log.Info("store ready", "store", cfg.Store)
 

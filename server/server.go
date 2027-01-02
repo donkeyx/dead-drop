@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/donkeyx/dead-drop/blob"
@@ -37,11 +39,21 @@ type schemaVersioner interface {
 }
 
 type Server struct {
-	cfg       config.Config
-	st        store.Store
-	log       *slog.Logger
-	create    *ratelimit.Limiter
-	get       *ratelimit.Limiter
+	cfg    config.Config
+	st     store.Store
+	log    *slog.Logger
+	create *ratelimit.Limiter
+	get    *ratelimit.Limiter
+	// createBytes is the per-client byte budget for creates.
+	createBytes *ratelimit.Limiter
+	// large holds one slot per read or create of a big blob in flight
+	// (nil = no limit). A max-size drop is held in memory a few times over
+	// while it is read from the store and written out.
+	large chan struct{}
+
+	statsMu   sync.Mutex
+	statsAt   time.Time
+	statsVal  store.Counters
 	turnstile *turnstile.Client
 	ui        *template.Template
 	about     *template.Template
@@ -63,8 +75,20 @@ func New(cfg config.Config, st store.Store, log *slog.Logger) *Server {
 		create:    ratelimit.New(cfg.CreatePerIP, cfg.CreateWindow),
 		get:       ratelimit.New(cfg.GetPerIP, cfg.GetWindow),
 		turnstile: ts,
-		ui:        template.Must(template.New("ui").Parse(uiShell)),
-		about:     template.Must(template.New("about").Parse(aboutPage)),
+		createBytes: func() *ratelimit.Limiter {
+			if cfg.CreateBytesPerIP <= 0 {
+				return nil
+			}
+			return ratelimit.NewBudget(cfg.CreateBytesPerIP, cfg.CreateWindow)
+		}(),
+		large: func() chan struct{} {
+			if cfg.LargeTransfers <= 0 {
+				return nil
+			}
+			return make(chan struct{}, cfg.LargeTransfers)
+		}(),
+		ui:    template.Must(template.New("ui").Parse(uiShell)),
+		about: template.Must(template.New("about").Parse(aboutPage)),
 	}
 }
 
@@ -264,7 +288,10 @@ func (s *Server) handleIndexNowKey(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) smokeBypassed(r *http.Request) bool {
 	want := s.cfg.SmokeBypass
-	return want != "" && r.Header.Get("x-dead-drop-smoke") == want
+	if want == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(r.Header.Get("x-dead-drop-smoke")), []byte(want)) == 1
 }
 
 func (s *Server) checkCreateProof(r *http.Request, ip string) error {
@@ -390,7 +417,7 @@ const uiShell = `<!doctype html>
   <script src="/static/deaddrop.js"></script>
   <script src="/static/htmx.min.js?v=2"></script>
   <script src="/static/hx-pending.js?v=1"></script>
-  <script src="/static/ui.js?v=9"></script>
+  <script src="/static/ui.js?v=10"></script>
 </body>
 </html>`
 
@@ -518,10 +545,20 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, "human_check", "human check required")
 		return
 	}
-	if ok, retry := s.create.Allow(ip, time.Now()); !ok {
+	key := ratelimit.Key(ip)
+	if ok, retry := s.create.Allow(key, time.Now()); !ok {
 		w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
 		writeErr(w, http.StatusTooManyRequests, "rate_limit", "too many creates")
 		return
+	}
+
+	if r.ContentLength > largeBlob || (r.ContentLength < 0 && s.cfg.MaxBytes > largeBlob) {
+		release, ok := s.acquireLarge(r.Context())
+		if !ok {
+			writeBusy(w)
+			return
+		}
+		defer release()
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, s.cfg.MaxBytes+1024)
@@ -606,6 +643,26 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "bad_ttl", "ttl out of allowed range")
 		return
 	}
+	if s.createBytes != nil {
+		if ok, retry := s.createBytes.AllowN(key, int64(len(blobBytes)), time.Now()); !ok {
+			w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
+			writeErr(w, http.StatusTooManyRequests, "rate_limit", "too many bytes created, wait and try again")
+			return
+		}
+	}
+	if s.cfg.MaxTotalBytes > 0 {
+		used, err := s.st.Usage(r.Context())
+		if err != nil {
+			s.log.Error("usage failed", "err", err)
+			writeErr(w, http.StatusServiceUnavailable, "storage_full", "storage error")
+			return
+		}
+		if used+int64(len(blobBytes)) > s.cfg.MaxTotalBytes {
+			s.log.Warn("create refused, storage cap reached", "used", used, "cap", s.cfg.MaxTotalBytes)
+			writeErr(w, http.StatusInsufficientStorage, "capacity", "this server is full right now, try again later")
+			return
+		}
+	}
 
 	now := time.Now().UTC()
 	meta := store.Meta{
@@ -643,6 +700,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.log.Info("secret created", "id", truncateID(id, s.cfg.LogIDsFull), "size", len(blobBytes), "burn", burn)
+	s.dropStatsCache()
 	observe.Created(r.Context())
 	if meta.HasPassphrase {
 		observe.Passphrase(r.Context())
@@ -657,7 +715,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
-	c, err := s.st.Stats(r.Context())
+	c, err := s.stats(r.Context())
 	if err != nil {
 		s.log.Error("stats failed", "err", err)
 		if r.Header.Get("HX-Request") == "true" {
@@ -678,6 +736,33 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, c)
+}
+
+// statsTTL is how long /api/v1/stats serves a cached copy, so the public
+// counters cannot be used to hammer the database.
+const statsTTL = 10 * time.Second
+
+func (s *Server) stats(ctx context.Context) (store.Counters, error) {
+	s.statsMu.Lock()
+	defer s.statsMu.Unlock()
+	if !s.statsAt.IsZero() && time.Since(s.statsAt) < statsTTL {
+		return s.statsVal, nil
+	}
+	c, err := s.st.Stats(ctx)
+	if err != nil {
+		return c, err
+	}
+	s.statsVal, s.statsAt = c, time.Now()
+	return c, nil
+}
+
+// dropStatsCache makes the next /api/v1/stats read the store, so this pod's
+// own creates and burns show up straight away. Floods of stats requests with
+// nothing happening still hit the cache.
+func (s *Server) dropStatsCache() {
+	s.statsMu.Lock()
+	s.statsAt = time.Time{}
+	s.statsMu.Unlock()
 }
 
 func statsPartials(c store.Counters) string {
@@ -711,16 +796,39 @@ func formatCount(n int64) string {
 func (s *Server) handleGet(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	ip := clientIP(r, s.cfg)
-	if ok, retry := s.get.Allow(ip, time.Now()); !ok {
+	if ok, retry := s.get.Allow(ratelimit.Key(ip), time.Now()); !ok {
 		w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
 		writeErr(w, http.StatusTooManyRequests, "rate_limit", "too many fetches")
 		return
 	}
 
 	id := r.PathValue("id")
-	if id == "" || len(id) > 64 {
+	if !store.ValidID(id) {
 		writeErr(w, http.StatusNotFound, "not_found", "not found")
 		return
+	}
+
+	// Big drops are held in memory while they are read and written out, so
+	// only a few run at once. Size is a cheap lookup; Take stays the one
+	// atomic read-and-burn.
+	size, err := s.st.Size(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		observe.Fetched(r.Context(), "not_found")
+		writeErr(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	if err != nil {
+		s.log.Error("size failed", "id", truncateID(id, s.cfg.LogIDsFull), "err", err)
+		writeErr(w, http.StatusServiceUnavailable, "storage_full", "storage error")
+		return
+	}
+	if size > largeBlob {
+		release, ok := s.acquireLarge(r.Context())
+		if !ok {
+			writeBusy(w)
+			return
+		}
+		defer release()
 	}
 
 	// Normative: Take only — never Get-then-Delete.
@@ -736,6 +844,7 @@ func (s *Server) handleGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.dropStatsCache()
 	observe.Fetched(r.Context(), "ok")
 	if rec.Meta.BurnAfterRead {
 		observe.Burned(r.Context())
@@ -746,12 +855,7 @@ func (s *Server) handleGet(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Pragma", "no-cache")
 
 	if r.URL.Query().Get("alt") == "json" {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"blob":            base64.RawURLEncoding.EncodeToString(rec.Blob),
-			"burn_after_read": rec.Meta.BurnAfterRead,
-			"expires_at":      rec.Meta.ExpiresAt.UTC().Format(time.RFC3339),
-			"size":            len(rec.Blob),
-		})
+		writeBlobJSON(w, rec)
 		return
 	}
 
@@ -775,6 +879,47 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// largeBlob is the size above which a read or create takes a slot of
+// Server.large. largeWait is how long a request waits for one.
+const largeBlob = 1 << 20
+
+var largeWait = 10 * time.Second
+
+func (s *Server) acquireLarge(ctx context.Context) (release func(), ok bool) {
+	if s.large == nil {
+		return func() {}, true
+	}
+	t := time.NewTimer(largeWait)
+	defer t.Stop()
+	select {
+	case s.large <- struct{}{}:
+		return func() { <-s.large }, true
+	case <-t.C:
+		return nil, false
+	case <-ctx.Done():
+		return nil, false
+	}
+}
+
+func writeBusy(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", "5")
+	writeErr(w, http.StatusServiceUnavailable, "busy", "busy with large drops, try again shortly")
+}
+
+// writeBlobJSON streams the alt=json body, so the base64 form of a big blob
+// is never held in memory as one string. Same fields and order as before.
+func writeBlobJSON(w http.ResponseWriter, rec store.Record) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.WriteString(w, `{"blob":"`)
+	enc := base64.NewEncoder(base64.RawURLEncoding, w)
+	_, _ = enc.Write(rec.Blob)
+	_ = enc.Close()
+	_, _ = fmt.Fprintf(w, `","burn_after_read":%t,"expires_at":%q,"size":%d}`+"\n",
+		rec.Meta.BurnAfterRead, rec.Meta.ExpiresAt.UTC().Format(time.RFC3339), len(rec.Blob))
 }
 
 func mintID() (string, error) {
@@ -819,12 +964,29 @@ func clientIP(r *http.Request, cfg config.Config) string {
 	if peer == nil || !ipInAnyCIDR(peer, cfg.TrustedProxies) {
 		return host
 	}
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		return strings.TrimSpace(parts[0])
+	// Walk X-Forwarded-For from the right: each trusted proxy appends the
+	// address it saw, so the first entry that is not a trusted proxy is the
+	// client. Entries to the left of it are whatever the client sent.
+	if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
+		parts := strings.Split(strings.Join(xff, ","), ",")
+		for i := len(parts) - 1; i >= 0; i-- {
+			p := strings.TrimSpace(parts[i])
+			ip := net.ParseIP(p)
+			if ip == nil {
+				// junk in the chain: stop at the last address we could trust
+				return host
+			}
+			if !ipInAnyCIDR(ip, cfg.TrustedProxies) {
+				return ip.String()
+			}
+			host = ip.String()
+		}
+		return host
 	}
-	if xri := r.Header.Get("X-Real-IP"); xri != "" {
-		return strings.TrimSpace(xri)
+	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
+		if ip := net.ParseIP(xri); ip != nil {
+			return ip.String()
+		}
 	}
 	return host
 }

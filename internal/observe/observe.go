@@ -96,6 +96,8 @@ func start(ctx context.Context) error {
 			return err
 		}
 		tp := sdktrace.NewTracerProvider(
+			// redact before the batcher, so exported spans never carry ids or IPs
+			sdktrace.WithSpanProcessor(RedactSpans()),
 			sdktrace.WithBatcher(texp),
 			sdktrace.WithResource(res),
 		)
@@ -267,3 +269,36 @@ func (w *statusWriter) WriteHeader(code int) {
 }
 
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// RedactSpans returns a span processor that rewrites the request attributes
+// otelhttp records at span start. The path becomes the route template from
+// the span name (so /s/<id> is /s/{id}), and client addresses and the user
+// agent become "redacted". Register it before any exporting processor.
+func RedactSpans() sdktrace.SpanProcessor { return redactProcessor{} }
+
+type redactProcessor struct{}
+
+func (redactProcessor) OnStart(_ context.Context, s sdktrace.ReadWriteSpan) {
+	route := "other"
+	if _, r, ok := strings.Cut(s.Name(), " "); ok && r != "" {
+		route = r
+	}
+	var out []attribute.KeyValue
+	for _, kv := range s.Attributes() {
+		switch kv.Key {
+		case "url.path", "url.full", "http.target", "http.url":
+			out = append(out, attribute.String(string(kv.Key), route))
+		case "url.query", "client.address", "client.port", "network.peer.address",
+			"network.peer.port", "net.sock.peer.addr", "net.peer.ip", "http.client_ip",
+			"user_agent.original", "http.user_agent":
+			out = append(out, attribute.String(string(kv.Key), "redacted"))
+		}
+	}
+	if len(out) > 0 {
+		s.SetAttributes(out...)
+	}
+}
+
+func (redactProcessor) OnEnd(sdktrace.ReadOnlySpan)      {}
+func (redactProcessor) Shutdown(context.Context) error   { return nil }
+func (redactProcessor) ForceFlush(context.Context) error { return nil }

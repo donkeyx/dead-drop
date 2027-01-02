@@ -38,6 +38,11 @@ func openPostgres(ctx context.Context, databaseURL string, migrate bool) (*Postg
 	if err != nil {
 		return nil, err
 	}
+	// Bounded pool so a burst of requests cannot use up the server's
+	// connection limit. serve overrides it with DEADDROP_DB_MAX_CONNS.
+	db.SetMaxOpenConns(DefaultMaxConns)
+	db.SetMaxIdleConns(DefaultMaxConns)
+	db.SetConnMaxIdleTime(5 * time.Minute)
 	s := &Postgres{db: db}
 	if err := s.db.PingContext(ctx); err != nil {
 		_ = s.db.Close()
@@ -62,9 +67,21 @@ ON CONFLICT (name) DO UPDATE SET value = deaddrop.stats.value + EXCLUDED.value`,
 	return err
 }
 
+// DefaultMaxConns is the pool size a Postgres store opens with.
+const DefaultMaxConns = 10
+
+// SetMaxConns caps open connections (n <= 0 means no cap).
+func (s *Postgres) SetMaxConns(n int) {
+	s.db.SetMaxOpenConns(n)
+	s.db.SetMaxIdleConns(n)
+}
+
 func (s *Postgres) Close() error { return s.db.Close() }
 
 func (s *Postgres) Create(ctx context.Context, meta Meta, blob []byte) error {
+	if !ValidID(meta.ID) {
+		return ErrInvalidID
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -95,6 +112,9 @@ VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 // Take locks the row inside a transaction so concurrent replicas cannot both
 // deliver a burn-after-read record.
 func (s *Postgres) Take(ctx context.Context, id string) (Record, error) {
+	if !ValidID(id) {
+		return Record{}, ErrNotFound
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Record{}, err
@@ -132,6 +152,9 @@ func (s *Postgres) Take(ctx context.Context, id string) (Record, error) {
 }
 
 func (s *Postgres) Get(ctx context.Context, id string) (Record, error) {
+	if !ValidID(id) {
+		return Record{}, ErrNotFound
+	}
 	return s.scanRecord(ctx, s.db, id, false)
 }
 
@@ -179,6 +202,24 @@ func (s *Postgres) Stats(ctx context.Context) (Counters, error) {
 		m[name] = value
 	}
 	return countersFromMap(m), rows.Err()
+}
+
+func (s *Postgres) Usage(ctx context.Context) (int64, error) {
+	var n int64
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(size), 0)::bigint FROM deaddrop.secrets WHERE expires_at > $1`, time.Now().UTC()).Scan(&n)
+	return n, err
+}
+
+func (s *Postgres) Size(ctx context.Context, id string) (int64, error) {
+	if !ValidID(id) {
+		return 0, ErrNotFound
+	}
+	var n int64
+	err := s.db.QueryRowContext(ctx, `SELECT size FROM deaddrop.secrets WHERE id = $1`, id).Scan(&n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return n, err
 }
 
 func (s *Postgres) Count(ctx context.Context) (int64, error) {

@@ -86,6 +86,9 @@ func (s *SQLite) Close() error {
 }
 
 func (s *SQLite) Create(ctx context.Context, meta Meta, blob []byte) error {
+	if !ValidID(meta.ID) {
+		return ErrInvalidID
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	meta.Size = int64(len(blob))
@@ -123,6 +126,9 @@ VALUES (?, ?, ?, ?, ?, ?, ?)`,
 }
 
 func (s *SQLite) Take(ctx context.Context, id string) (Record, error) {
+	if !ValidID(id) {
+		return Record{}, ErrNotFound
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -197,6 +203,9 @@ SELECT blob, created_at, expires_at, burn, size, fmt_version FROM secrets WHERE 
 }
 
 func (s *SQLite) Get(ctx context.Context, id string) (Record, error) {
+	if !ValidID(id) {
+		return Record{}, ErrNotFound
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -281,6 +290,28 @@ func (s *SQLite) Stats(ctx context.Context) (Counters, error) {
 		m[name] = value
 	}
 	return countersFromMap(m), rows.Err()
+}
+
+func (s *SQLite) Usage(ctx context.Context) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var n int64
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(size), 0) FROM secrets WHERE expires_at > ?`, time.Now().UTC().Unix()).Scan(&n)
+	return n, err
+}
+
+func (s *SQLite) Size(ctx context.Context, id string) (int64, error) {
+	if !ValidID(id) {
+		return 0, ErrNotFound
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var n int64
+	err := s.db.QueryRowContext(ctx, `SELECT size FROM secrets WHERE id = ?`, id).Scan(&n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return n, err
 }
 
 func (s *SQLite) Count(ctx context.Context) (int64, error) {

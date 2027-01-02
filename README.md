@@ -148,7 +148,11 @@ Run `dead-drop <cmd> -h` for the full list. The handy ones:
 | `DEADDROP_MAX_BYTES` | `16777216` (16 MiB) | max blob size |
 | `DEADDROP_DEFAULT_TTL` / `DEADDROP_MIN_TTL` / `DEADDROP_MAX_TTL` | `24h` / `5m` / `168h` | TTL bounds |
 | `DEADDROP_METRICS_ADDR` | off | separate listener for `/metrics`, e.g. `:9090` |
-| `DEADDROP_TRUST_PROXY` + `DEADDROP_TRUSTED_PROXIES` | `false` | trust forwarded client IPs, only from these CIDRs (fails closed without the list) |
+| `DEADDROP_TRUST_PROXY` + `DEADDROP_TRUSTED_PROXIES` | `false` | trust forwarded client IPs, only from these CIDRs (fails closed without the list). `X-Forwarded-For` is read from the right, skipping trusted hops. turn it on behind an ingress or tunnel, or every client shares one rate-limit bucket |
+| `DEADDROP_MAX_TOTAL_BYTES` | `2147483648` (2 GiB) | cap on the bytes of all live drops. creates past it get `507` with error `capacity`. `0` = no cap |
+| `DEADDROP_CREATE_BYTES_PER_IP` | `134217728` (128 MiB) | bytes one client can create per 15 minutes, `429` past it. IPv6 clients count per /64. `0` = no budget |
+| `DEADDROP_LARGE_TRANSFERS` | `2` | reads/creates of drops over 1 MiB that run at once. others wait up to 10s, then get `503` error `busy` with `Retry-After`. `0` = no limit |
+| `DEADDROP_DB_MAX_CONNS` | `10` | Postgres connections per process |
 | `DEADDROP_TURNSTILE_SITE_KEY` + `DEADDROP_TURNSTILE_SECRET` | off | human check on browser create |
 | `DEADDROP_LOG_IDS` | `truncate` | `full` logs whole secret ids — leave it alone unless you're debugging |
 

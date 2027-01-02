@@ -94,6 +94,8 @@
           const failed = await response.json();
           if (failed.error === "human_check") message = "Human check failed. Reload and try again.";
           else if (failed.error === "rate_limit") message = "Too many creates. Wait and try again.";
+          else if (failed.error === "capacity") message = "This server is full right now. Try again later.";
+          else if (failed.error === "busy") message = "Busy with big drops. Try again in a few seconds.";
         } catch (_) { /* keep default */ }
         throw new Error(message);
       }
