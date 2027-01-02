@@ -14,7 +14,7 @@ var Version = "dev"
 func String() string {
 	v := strings.TrimSpace(Version)
 	if v != "" && v != "dev" {
-		return strings.TrimPrefix(v, "v")
+		return stripRC(strings.TrimPrefix(v, "v"))
 	}
 	if bi, ok := debug.ReadBuildInfo(); ok {
 		if mv := bi.Main.Version; mv != "" && mv != "(devel)" {
@@ -22,4 +22,13 @@ func String() string {
 		}
 	}
 	return "dev"
+}
+
+// stripRC drops a -rc.N suffix. Promote retags the rc build without rebuilding,
+// so the binary in a promoted release still carries the rc version it was built with.
+func stripRC(v string) string {
+	if i := strings.Index(v, "-rc."); i > 0 {
+		return v[:i]
+	}
+	return v
 }
