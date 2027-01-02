@@ -18,6 +18,14 @@ database:
 # grafana:
 #   existingSecret: dead-drop-grafana
 
+# ingress-nginx is in front, so every request reaches the pods from an
+# ingress controller pod. Trust those for X-Forwarded-For, or all clients
+# share one rate-limit bucket. 10.244.0.0/16 is the DOKS default pod range;
+# check yours with: kubectl get nodes -o jsonpath='{.items[*].spec.podCIDR}'
+env:
+  trustProxy: "true"
+  trustedProxies: "10.244.0.0/16"
+
 ingress:
   enabled: true
   className: nginx

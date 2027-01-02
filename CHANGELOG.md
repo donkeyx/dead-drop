@@ -2,6 +2,34 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+Hardening from a security audit. Nothing to change for existing installs, but if you run behind an ingress or tunnel read the trust proxy bit.
+
+### Added
+
+- `DEADDROP_MAX_TOTAL_BYTES` (default 2 GiB) caps the bytes of all live drops. Creates past it get `507` with error `capacity`.
+- `DEADDROP_CREATE_BYTES_PER_IP` (default 128 MiB per 15 minutes) is a byte budget per client on top of the create count.
+- `DEADDROP_LARGE_TRANSFERS` (default 2) limits how many reads or creates of drops over 1 MiB run at once per pod. The rest wait up to 10s, then get `503` error `busy` with `Retry-After`.
+- `DEADDROP_DB_MAX_CONNS` (default 10) caps the Postgres pool per process. It used to be unbounded.
+- Chart values for all of the above, and a chart README section on client IPs behind a proxy. The chart won't render with `env.trustProxy` on and no `env.trustedProxies`.
+
+### Changed
+
+- `X-Forwarded-For` is read from the right, skipping trusted proxies, instead of taking the first entry, which the client controls.
+- The rate limiter sweeps expired buckets as it goes, caps how many clients it tracks, and keys IPv6 clients by their /64.
+- `?alt=json` downloads stream the base64, so a big drop isn't held as one big string. Same fields as before.
+- `/api/v1/stats` serves a copy cached for 10s, refreshed straight away on this pod's own creates and burns.
+- OTel spans get the route template (`/s/{id}`) for `url.path`, and the client address and user agent are redacted. Spans used to carry the full secret id and client IP.
+- Stores only accept base64url ids (1-64 chars). Anything else is not found.
+- The smoke bypass header is compared in constant time.
+- `values.example.yaml` turns on `trustProxy` for the ingress-nginx setup it shows.
+
+### Fixed
+
+- `dead-drop put` builds the share link from the returned id (checked) and ignores the server's `path`, so a dodgy server can't send the link and its #key somewhere else.
+- `dead-drop get` / `open` write output files as 0600 instead of 0644.
+
 ## [0.3.2] - 2027-01-02
 
 Search and ai crawler basics, a short faq, and the footer no longer shows the rc suffix.

@@ -36,8 +36,23 @@ env:
   defaultTTL: 24h
   maxTTL: 168h
   minTTL: 5m
+  # Client IPs for the rate limits. Off is the safe default when clients hit
+  # the pods directly. Behind an ingress or tunnel every request comes from
+  # the proxy, so everyone shares one bucket: set trustProxy "true" and
+  # trustedProxies to the CIDRs the proxy connects from (ingress controller
+  # pods, cloudflared, etc). Only those peers can set X-Forwarded-For, and it
+  # is read from the right. See the chart README.
   trustProxy: "false"
   trustedProxies: ""
+  # Cap on the bytes of all live drops (2 GiB). "0" = no cap.
+  maxTotalBytes: "2147483648"
+  # Bytes one client can create per 15 minutes (128 MiB). "0" = no budget.
+  createBytesPerIP: "134217728"
+  # Reads/creates of drops over 1 MiB that run at once per pod. A max-size
+  # read allocates about 48 MiB, so 2 fits the 128Mi limit. "0" = no limit.
+  largeTransfers: "2"
+  # Postgres connections per pod.
+  dbMaxConns: "10"
   # Optional. Prefer turnstile.existingSecret in production.
   turnstileSiteKey: ""
   turnstileSecret: ""

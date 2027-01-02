@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/donkeyx/dead-drop/blob"
+	"github.com/donkeyx/dead-drop/store"
 )
 
 func cmdPut(args []string) int {
@@ -142,8 +143,7 @@ func cmdPut(args []string) int {
 	}
 
 	var cr struct {
-		ID   string `json:"id"`
-		Path string `json:"path"`
+		ID string `json:"id"`
 	}
 	if err := json.Unmarshal(body, &cr); err != nil || cr.ID == "" {
 		fmt.Fprintf(os.Stderr, "put: bad response: %s\n", body)
@@ -151,11 +151,13 @@ func cmdPut(args []string) int {
 	}
 
 	// Full share link: origin + /s/{id}#key  (path from server is /s/id)
-	sharePath := cr.Path
-	if sharePath == "" {
-		sharePath = "/s/" + cr.ID
+	// Build the link ourselves from a checked id. The server's "path" field is
+	// ignored, so a dodgy server can't point the link (and its #key) elsewhere.
+	if !store.ValidID(cr.ID) {
+		fmt.Fprintf(os.Stderr, "put: server returned an invalid id\n")
+		return exitUsage
 	}
-	link := base.String() + sharePath + "#" + blob.EncodeKeyB64URL(masterKey)
+	link := base.String() + "/s/" + cr.ID + "#" + blob.EncodeKeyB64URL(masterKey)
 	fmt.Println(link)
 	fmt.Fprintf(os.Stderr, "created id=%s burn=%v ttl=%s\n", cr.ID, *burn, *ttl)
 	fmt.Fprintf(os.Stderr, "anyone with the full link (including #…) can decrypt; burn-after-read=%v\n", *burn)

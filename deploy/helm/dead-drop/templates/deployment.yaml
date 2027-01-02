@@ -1,3 +1,6 @@
+{{- if and (eq (toString .Values.env.trustProxy) "true") (not .Values.env.trustedProxies) }}
+{{- fail "env.trustProxy is true but env.trustedProxies is empty: list the proxy CIDRs" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -83,6 +86,14 @@ spec:
               value: {{ .Values.env.trustProxy | quote }}
             - name: DEADDROP_TRUSTED_PROXIES
               value: {{ .Values.env.trustedProxies | quote }}
+            - name: DEADDROP_MAX_TOTAL_BYTES
+              value: {{ .Values.env.maxTotalBytes | quote }}
+            - name: DEADDROP_CREATE_BYTES_PER_IP
+              value: {{ .Values.env.createBytesPerIP | quote }}
+            - name: DEADDROP_LARGE_TRANSFERS
+              value: {{ .Values.env.largeTransfers | quote }}
+            - name: DEADDROP_DB_MAX_CONNS
+              value: {{ .Values.env.dbMaxConns | quote }}
             {{- if .Values.turnstile.existingSecret }}
             - name: DEADDROP_TURNSTILE_SITE_KEY
               valueFrom:

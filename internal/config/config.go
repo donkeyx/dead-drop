@@ -29,6 +29,15 @@ type Config struct {
 	TrustedProxies []string // CIDRs
 	LogIDsFull     bool
 
+	// MaxTotalBytes caps the bytes of all live drops (0 = no cap).
+	MaxTotalBytes int64
+	// CreateBytesPerIP is the byte budget of one client per CreateWindow.
+	CreateBytesPerIP int64
+	// LargeTransfers is how many reads/creates of big blobs run at once.
+	LargeTransfers int
+	// DBMaxConns caps open Postgres connections per process.
+	DBMaxConns int
+
 	// Rate limits (lenient v1 defaults; PR8 may tune).
 	CreatePerIP  int
 	CreateWindow time.Duration
@@ -58,6 +67,10 @@ func LoadFromEnv() (Config, error) {
 		MinTTL:             envDuration("DEADDROP_MIN_TTL", 5*time.Minute),
 		TrustProxy:         envBool("DEADDROP_TRUST_PROXY", false),
 		LogIDsFull:         env("DEADDROP_LOG_IDS", "truncate") == "full",
+		MaxTotalBytes:      envInt64("DEADDROP_MAX_TOTAL_BYTES", 2<<30),
+		CreateBytesPerIP:   envInt64("DEADDROP_CREATE_BYTES_PER_IP", 128<<20),
+		LargeTransfers:     int(envInt64("DEADDROP_LARGE_TRANSFERS", 2)),
+		DBMaxConns:         int(envInt64("DEADDROP_DB_MAX_CONNS", 10)),
 		CreatePerIP:        20,
 		CreateWindow:       15 * time.Minute,
 		GetPerIP:           60,
@@ -83,6 +96,9 @@ func LoadFromEnv() (Config, error) {
 	}
 	if c.Store == "postgres" && c.DatabaseURL == "" {
 		return c, fmt.Errorf("DEADDROP_STORE=postgres requires DEADDROP_DATABASE_URL")
+	}
+	if c.MaxTotalBytes < 0 || c.CreateBytesPerIP < 0 || c.LargeTransfers < 0 || c.DBMaxConns < 0 {
+		return c, fmt.Errorf("DEADDROP_MAX_TOTAL_BYTES, DEADDROP_CREATE_BYTES_PER_IP, DEADDROP_LARGE_TRANSFERS and DEADDROP_DB_MAX_CONNS must be >= 0")
 	}
 	if c.DefaultTTL > c.MaxTTL || c.DefaultTTL < c.MinTTL {
 		return c, fmt.Errorf("invalid TTL defaults")

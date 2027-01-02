@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -53,8 +52,8 @@ func (s *FS) Create(ctx context.Context, meta Meta, blob []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if meta.ID == "" {
-		return fmt.Errorf("store: empty id")
+	if !ValidID(meta.ID) {
+		return ErrInvalidID
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -96,6 +95,9 @@ func (s *FS) Create(ctx context.Context, meta Meta, blob []byte) error {
 func (s *FS) Take(ctx context.Context, id string) (Record, error) {
 	if err := ctx.Err(); err != nil {
 		return Record{}, err
+	}
+	if !ValidID(id) {
+		return Record{}, ErrNotFound
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -168,6 +170,9 @@ func (s *FS) Get(ctx context.Context, id string) (Record, error) {
 	if err := ctx.Err(); err != nil {
 		return Record{}, err
 	}
+	if !ValidID(id) {
+		return Record{}, ErrNotFound
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -199,6 +204,9 @@ func (s *FS) Get(ctx context.Context, id string) (Record, error) {
 func (s *FS) Delete(ctx context.Context, id string) error {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if !ValidID(id) {
+		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -252,6 +260,53 @@ func (s *FS) Stats(ctx context.Context) (Counters, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.readCounters(), nil
+}
+
+func (s *FS) Usage(ctx context.Context) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now().UTC()
+	var n int64
+	_ = filepath.Walk(filepath.Join(s.root, "meta"), func(path string, info os.FileInfo, walkErr error) error {
+		if walkErr == nil && !info.IsDir() && filepath.Ext(path) == ".json" {
+			n += liveSize(path, now)
+		}
+		return nil
+	})
+	return n, nil
+}
+
+// liveSize is the size recorded in one meta file, or 0 when it is unreadable
+// or expired.
+func liveSize(path string, now time.Time) int64 {
+	mb, err := os.ReadFile(path) // #nosec G304 -- path comes from walking our own meta dir
+	if err != nil {
+		return 0
+	}
+	meta, err := metaFromJSON(mb)
+	if err != nil || (!meta.ExpiresAt.IsZero() && !now.Before(meta.ExpiresAt)) {
+		return 0
+	}
+	return meta.Size
+}
+
+func (s *FS) Size(ctx context.Context, id string) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if !ValidID(id) {
+		return 0, ErrNotFound
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	info, err := os.Stat(s.blobPath(id))
+	if err != nil {
+		return 0, ErrNotFound
+	}
+	return info.Size(), nil
 }
 
 func (s *FS) Count(ctx context.Context) (int64, error) {

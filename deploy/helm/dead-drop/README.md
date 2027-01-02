@@ -53,6 +53,32 @@ image:
 
 If the GHCR packages are private, add a pull secret and `--set imagePullSecrets[0].name=ghcr-pull-secret`.
 
+## Client IPs and limits:
+
+The rate limits and the per-client byte budget key on the client IP. By default (`env.trustProxy: "false"`) that's the TCP peer, which is fine when clients hit the pods directly. Behind an ingress or a tunnel the peer is always the proxy, so everyone ends up in one bucket and one busy client can lock the rest out.
+
+So behind a proxy set both:
+
+```yaml
+env:
+  trustProxy: "true"
+  # CIDRs the proxy connects to the pods from, comma separated
+  trustedProxies: "10.244.0.0/16"
+```
+
+`X-Forwarded-For` is read from the right, skipping trusted hops, so whatever a client puts in the header itself is ignored. The chart refuses to render with `trustProxy` on and no `trustedProxies`.
+
+If Cloudflare sits in front of ingress-nginx, the address ingress-nginx passes on is a Cloudflare edge IP unless you turn on `use-forwarded-headers` and `compute-full-forwarded-for` in the controller config. Then add the [Cloudflare ranges](https://www.cloudflare.com/ips/) to `trustedProxies` too. With a cloudflared tunnel in the cluster, trust the cloudflared pods.
+
+Other limits, all per pod (`"0"` turns each off):
+
+| Value | Default | What it does |
+|-------|---------|--------------|
+| `env.maxTotalBytes` | `2147483648` (2 GiB) | cap on the bytes of all live drops. creates past it get `507` |
+| `env.createBytesPerIP` | `134217728` (128 MiB) | bytes one client can create per 15 minutes, `429` past it |
+| `env.largeTransfers` | `2` | reads/creates of drops over 1 MiB at once. others wait up to 10s, then `503` with `Retry-After` |
+| `env.dbMaxConns` | `10` | Postgres connections per pod |
+
 ## GitHub Actions deploy
 
 Image publish stays on the `ci` environment. Cluster changes use a separate **`production`** environment. Tag publish lives in [`.github/workflows/release.yml`](../../../.github/workflows/release.yml). Promote and the production deploy live in [`.github/workflows/promote.yml`](../../../.github/workflows/promote.yml).

@@ -366,7 +366,7 @@ func TestUIHeadersAndShell(t *testing.T) {
 	if !bytes.Contains(rr.Body.Bytes(), []byte("/static/skin.css?v=14")) {
 		t.Fatal("UI shell does not load the cache-busted skin")
 	}
-	if !bytes.Contains(rr.Body.Bytes(), []byte("/static/ui.js?v=9")) {
+	if !bytes.Contains(rr.Body.Bytes(), []byte("/static/ui.js?v=10")) {
 		t.Fatal("UI shell does not load the cache-busted ui script")
 	}
 	if !bytes.Contains(rr.Body.Bytes(), []byte("/static/htmx.min.js?v=2")) || !bytes.Contains(rr.Body.Bytes(), []byte("/static/hx-pending.js?v=1")) {
