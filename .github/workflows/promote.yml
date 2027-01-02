@@ -24,7 +24,7 @@ jobs:
       contents: read
       packages: read
       deployments: read
-    uses: donkeyx/.github/.github/workflows/staging-gate.yml@34d33b0beb0882816aaf1861e9a42332f36d1d26 # shared staging gate
+    uses: donkeyx/.github/.github/workflows/staging-gate.yml@5650e186bb5473748ee82d8fb10967d59ba5fab9 # shared staging gate
     with:
       rc-tag: ${{ inputs.rc-tag }}
       image: ghcr.io/donkeyx/dead-drop
