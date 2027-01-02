@@ -35,6 +35,6 @@
 ## Current Scope
 
 - PR1–PR7 are complete: SEAL library, offline CLI, FS/SQLite/Postgres stores, HTTP API, network put/get, WASM crypto/vector harness, and the browser create/reveal/`/about` UI.
-- CI (PR + master) is tests and helm lint only. A `v*` tag on master publishes image + chart, then deploys; **Run workflow** on Release redeploys that tag. Chart is 0.3.2. No image publish from master.
+- CI (PR + master) is tests and helm lint only. A `v*` tag on master publishes image + chart, then deploys; **Run workflow** on Release redeploys that tag. Chart is 0.4.0. No image publish from master.
 - htmx 4 chrome for the public counters is in (issue #58): vendored `htmx.min.js` and `hx-pending.js`. Create and reveal stay in `web/static/ui.js` so plaintext, the fragment key, and a passphrase never ride an htmx request. Boost is off. The footer uses `hx-action`, `<hx-partial>`, `hx-pending`, `hx-status`, and view transitions. `innerMorph` stays unused because the pending state hides the whole target for that swap style.
 - The design and README are the source of product/security constraints; preserve their wording around “client-side encrypted” and avoid unqualified “zero-knowledge” claims.

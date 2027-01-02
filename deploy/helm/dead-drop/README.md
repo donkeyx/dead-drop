@@ -30,7 +30,7 @@ Install the published chart:
 
 ```bash
 helm upgrade --install dead-drop oci://ghcr.io/donkeyx/charts/dead-drop \
-  --version 0.3.2 \
+  --version 0.4.0 \
   -n dead-drop --create-namespace \
   -f deploy/helm/dead-drop/values.local.yaml
 ```
@@ -48,7 +48,7 @@ To pull the image from Docker Hub instead of GHCR, set this in the overlay:
 ```yaml
 image:
   repository: docker.io/donkeyx/dead-drop
-  tag: "0.3.2"
+  tag: "0.4.0"
 ```
 
 If the GHCR packages are private, add a pull secret and `--set imagePullSecrets[0].name=ghcr-pull-secret`.
@@ -83,7 +83,7 @@ Other limits, all per pod (`"0"` turns each off):
 
 Image publish stays on the `ci` environment. Cluster changes use a separate **`production`** environment. Tag publish lives in [`.github/workflows/release.yml`](../../../.github/workflows/release.yml). Promote and the production deploy live in [`.github/workflows/promote.yml`](../../../.github/workflows/promote.yml).
 
-i tag `vX.Y.Z-rc.N` on master. that publishes the rc image and chart. then i run **Promote** with that rc tag. promote retags the image, publishes the final chart, then deploys. **Run workflow** on Release redeploys an existing semver (`0.3.2` / `v0.3.2`) without rebuilding. Master and PRs only run CI — no image, no deploy.
+i tag `vX.Y.Z-rc.N` on master. that publishes the rc image and chart. then i run **Promote** with that rc tag. promote retags the image, publishes the final chart, then deploys. **Run workflow** on Release redeploys an existing semver (`0.4.0` / `v0.4.0`) without rebuilding. Master and PRs only run CI — no image, no deploy.
 
 Create the `production` environment on the repo, then add:
 
