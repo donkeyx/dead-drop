@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.0] - 2027-01-02
+
+Versioned postgres migrations, plus a chart fix so expire pods stop getting traffic.
+
+### Added
+
+- `dead-drop migrate` and embedded, forward-only sql migrations recorded in `deaddrop.schema_migrations`. 000001 is the same ddl the old code ran, so an existing db just gets baselined.
+- The helm chart runs `dead-drop migrate` as a pre-install/pre-upgrade hook Job (`migrate.enabled`, on by default). In the cluster serve and expire set `DEADDROP_AUTO_MIGRATE=false`, and `/readyz` fails while the schema is behind what the build needs. Local dev and tests still migrate on start.
+- If you deploy with plain manifests instead of the chart, run `dead-drop migrate` before rolling the new version.
+
+### Fixed
+
+- Expire cronjob pods matched the service and pdb selectors, so a running expire pod could get traffic. They no longer carry the instance label.
+- Pods no longer mount the service account token, and the root filesystem is read-only.
+
+### Changed
+
+- Releases go through an rc tag and the Promote workflow now.
+
 ## [0.2.1] - 2026-12-31
 
 Docs and packaging tidy up, no code changes.
