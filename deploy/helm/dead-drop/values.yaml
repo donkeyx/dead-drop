@@ -73,7 +73,7 @@ resources:
     memory: 50Mi
   limits:
     cpu: 500m
-    memory: 512Mi
+    memory: 128Mi
 
 startupProbe:
   httpGet:
@@ -85,9 +85,10 @@ startupProbe:
   failureThreshold: 30
   successThreshold: 1
 
+# maxUnavailable 1 with 2 replicas keeps one pod up during drains and upgrades.
 podDisruptionBudget:
   enabled: true
-  minAvailable: 1
+  maxUnavailable: 1
 
 # Deletes TTL-expired drops even if nobody Take'd them.
 expire:

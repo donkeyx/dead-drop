@@ -108,6 +108,7 @@ spec:
             - name: DEADDROP_SMOKE_BYPASS
               value: {{ . | quote }}
             {{- end }}
+            {{- include "dead-drop.gomemlimit" . | nindent 12 }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           readinessProbe:
