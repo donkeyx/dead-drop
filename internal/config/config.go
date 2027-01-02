@@ -69,8 +69,8 @@ func LoadFromEnv() (Config, error) {
 		LogIDsFull:         env("DEADDROP_LOG_IDS", "truncate") == "full",
 		MaxTotalBytes:      envInt64("DEADDROP_MAX_TOTAL_BYTES", 2<<30),
 		CreateBytesPerIP:   envInt64("DEADDROP_CREATE_BYTES_PER_IP", 128<<20),
-		LargeTransfers:     int(envInt64("DEADDROP_LARGE_TRANSFERS", 2)),
-		DBMaxConns:         int(envInt64("DEADDROP_DB_MAX_CONNS", 10)),
+		LargeTransfers:     envInt("DEADDROP_LARGE_TRANSFERS", 2),
+		DBMaxConns:         envInt("DEADDROP_DB_MAX_CONNS", 10),
 		CreatePerIP:        20,
 		CreateWindow:       15 * time.Minute,
 		GetPerIP:           60,
@@ -123,6 +123,18 @@ func envBool(k string, def bool) bool {
 		return def
 	}
 	return b
+}
+
+func envInt(k string, def int) int {
+	v := os.Getenv(k)
+	if v == "" {
+		return def
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return def
+	}
+	return n
 }
 
 func envInt64(k string, def int64) int64 {
