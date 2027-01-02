@@ -18,9 +18,9 @@ spec:
         metadata:
           labels:
             app.kubernetes.io/name: {{ include "dead-drop.name" . }}
-            app.kubernetes.io/instance: {{ .Release.Name }}
             app.kubernetes.io/component: expire
         spec:
+          automountServiceAccountToken: false
           restartPolicy: OnFailure
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:
