@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.4.0] - 2027-01-02
 
 Hardening from a security audit. Nothing to change for existing installs, but if you run behind an ingress or tunnel read the trust proxy bit.
 
