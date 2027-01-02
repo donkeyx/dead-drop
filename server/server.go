@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"io"
 	"log/slog"
@@ -73,6 +74,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /", s.handleHome)
 	mux.HandleFunc("GET /s/{id}", s.handleReveal)
 	mux.HandleFunc("GET /about", s.handleAbout)
+	mux.HandleFunc("GET /robots.txt", s.handleRobots)
+	mux.HandleFunc("GET /sitemap.xml", s.handleSitemap)
+	mux.HandleFunc("GET /llms.txt", s.handleLLMS)
+	mux.HandleFunc("GET /"+indexNowKey+".txt", s.handleIndexNowKey)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", staticFiles(http.Dir(s.cfg.StaticDir))))
 	mux.HandleFunc("GET /favicon.ico", s.handleFavicon)
 	mux.HandleFunc("GET /healthz", s.handleHealthz)
@@ -128,7 +133,10 @@ func (s *Server) handleReveal(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAbout(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = s.about.Execute(w, struct{ Version string }{Version: version.String()})
+	_ = s.about.Execute(w, struct {
+		Version string
+		SiteURL string
+	}{Version: version.String(), SiteURL: siteURL(r)})
 }
 
 func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
@@ -184,6 +192,11 @@ func (s *Server) contentSecurityPolicy() string {
 		connect + "; " + frame + "; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
 }
 
+const (
+	homeTitle       = "dead-drop: one-time encrypted links for secrets and files"
+	homeDescription = "Share a password securely with a one-time secret link. dead-drop encrypts your secret or small file in your browser, and burn after reading deletes it on the first download."
+)
+
 func (s *Server) writeShell(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -191,10 +204,62 @@ func (s *Server) writeShell(w http.ResponseWriter, r *http.Request) {
 	if s.smokeBypassed(r) {
 		key = ""
 	}
+	// /s/{id} pages are links to someone's drop. Keep them out of search results
+	// and link previews. Opening the page does not download the drop; that only
+	// happens when the visitor clicks "Open encrypted drop".
+	noIndex := strings.HasPrefix(r.URL.Path, "/s/")
+	if noIndex {
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+	}
 	_ = s.ui.Execute(w, struct {
 		TurnstileSiteKey string
 		Version          string
-	}{TurnstileSiteKey: key, Version: version.String()})
+		Title            string
+		Description      string
+		SiteURL          string
+		NoIndex          bool
+		FAQJSON          template.JS
+	}{
+		TurnstileSiteKey: key,
+		Version:          version.String(),
+		Title:            homeTitle,
+		Description:      homeDescription,
+		SiteURL:          siteURL(r),
+		NoIndex:          noIndex,
+		FAQJSON:          faqJSON,
+	})
+}
+
+// siteURL is the absolute origin for canonical and preview tags.
+func siteURL(r *http.Request) string {
+	scheme := "http"
+	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		scheme = "https"
+	}
+	return scheme + "://" + r.Host
+}
+
+func (s *Server) handleRobots(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = w.Write([]byte(robotsTxt(siteURL(r), dropDisallow)))
+}
+
+func (s *Server) handleSitemap(w http.ResponseWriter, r *http.Request) {
+	base := xmlEscape(siteURL(r))
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	_, _ = fmt.Fprintf(w, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>%s/</loc></url>\n  <url><loc>%s/about</loc></url>\n</urlset>\n", base, base)
+}
+
+func (s *Server) handleLLMS(w http.ResponseWriter, r *http.Request) {
+	base := siteURL(r)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = fmt.Fprintf(w, llmsTxt, base, base, base, base)
+}
+
+// handleIndexNowKey serves the IndexNow key file at /<key>.txt.
+func (s *Server) handleIndexNowKey(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = w.Write([]byte(indexNowKey + "\n"))
 }
 
 func (s *Server) smokeBypassed(r *http.Request) bool {
@@ -218,8 +283,25 @@ const uiShell = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>dead-drop</title>
-  <link rel="icon" href="/static/favicon.ico?v=1" sizes="any">
+  <title>{{.Title}}</title>
+  <meta name="description" content="{{.Description}}">
+  {{if .NoIndex}}<meta name="robots" content="noindex, nofollow">
+  {{else}}<link rel="canonical" href="{{.SiteURL}}/">
+  {{end}}<meta property="og:type" content="website">
+  <meta property="og:site_name" content="dead-drop">
+  <meta property="og:title" content="{{.Title}}">
+  <meta property="og:description" content="{{.Description}}">
+  <meta property="og:url" content="{{.SiteURL}}/">
+  <meta property="og:image" content="{{.SiteURL}}/static/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="dead-drop, share a secret or a small file">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{.Title}}">
+  <meta name="twitter:description" content="{{.Description}}">
+  <meta name="twitter:image" content="{{.SiteURL}}/static/og.png">
+  {{if not .NoIndex}}<script type="application/ld+json">{{.FAQJSON}}</script>
+  {{end}}<link rel="icon" href="/static/favicon.ico?v=1" sizes="any">
   <link rel="icon" type="image/png" href="/static/favicon.png?v=1" sizes="32x32">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
   <link rel="stylesheet" href="/static/skin.css?v=14">
@@ -272,6 +354,21 @@ const uiShell = `<!doctype html>
           <button class="primary-action" type="submit">Create encrypted link</button>
         </form>
         <output id="create-result" aria-live="polite"></output>
+        <section class="faq muted" aria-labelledby="faq-title">
+          <h2 id="faq-title">Questions</h2>
+          <h3>Can the operator read my secret?</h3>
+          <p>No. It's encrypted in your browser before upload, so the server only ever stores ciphertext. The key sits after the <code>#</code> in the link, and browsers never send that part to the server.</p>
+          <h3>How long does a drop last?</h3>
+          <p>You pick 1 hour, 24 hours (the default) or 7 days. Unused drops are deleted after that.</p>
+          <h3>What does burn after reading do?</h3>
+          <p>It's on by default. The first download deletes the drop, even if decryption fails. Opening the link only shows the "Open drop" page, so a link preview in Slack or iMessage doesn't burn it. It goes when someone clicks "Open encrypted drop".</p>
+          <h3>How big can a drop be?</h3>
+          <p>Up to 16 MiB, a secret message or a small file.</p>
+          <h3>Is it open source? Can I self-host?</h3>
+          <p>Yes. The source is at <a href="https://github.com/donkeyx/dead-drop">github.com/donkeyx/dead-drop</a>, and you can run your own with the Docker image or the Helm chart.</p>
+          <h3>How is it different from Privnote, OneTimeSecret or Bitwarden Send?</h3>
+          <p>Same basic idea as Privnote and OneTimeSecret: a self-destructing message behind a one-time link. Bitwarden Send does this too if you already use Bitwarden. dead-drop also takes small files, does an end-to-end encrypted file share in the browser, and you can check the code or host it yourself.</p>
+        </section>
       </section>
       <section class="panel" id="reveal-panel" hidden hx-boost="false">
         <h2>Open drop</h2>
@@ -303,6 +400,17 @@ const aboutPage = `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How dead-drop works</title>
+  <meta name="description" content="How dead-drop works: the secret is encrypted in your browser or the CLI before upload, the server only stores ciphertext, and the key stays in the URL fragment.">
+  <link rel="canonical" href="{{.SiteURL}}/about">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="dead-drop">
+  <meta property="og:title" content="How dead-drop works">
+  <meta property="og:description" content="How dead-drop works: the secret is encrypted before upload, the server only stores ciphertext, and the key stays in the URL fragment.">
+  <meta property="og:url" content="{{.SiteURL}}/about">
+  <meta property="og:image" content="{{.SiteURL}}/static/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="How dead-drop works">
+  <meta name="twitter:image" content="{{.SiteURL}}/static/og.png">
   <link rel="icon" href="/static/favicon.ico?v=1" sizes="any">
   <link rel="stylesheet" href="/static/skin.css?v=14">
   <meta name="htmx-config" content='{"transitions":true}'>
@@ -601,6 +709,7 @@ func formatCount(n int64) string {
 }
 
 func (s *Server) handleGet(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	ip := clientIP(r, s.cfg)
 	if ok, retry := s.get.Allow(ip, time.Now()); !ok {
 		w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
