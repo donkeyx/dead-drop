@@ -21,9 +21,9 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: {{ include "dead-drop.name" . }}
-        app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: migrate
     spec:
+      automountServiceAccountToken: false
       restartPolicy: Never
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
